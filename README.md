@@ -1,62 +1,62 @@
-# 🤖 CrewAI vs LangGraph — Mismo caso, dos paradigmas
+# 🤖 CrewAI vs LangGraph — Same Use Case, Two Paradigms
 
-Implementación del mismo flujo de 3 agentes (investigador → redactor → revisor) en dos frameworks distintos, para comparar empíricamente sus tradeoffs — no desde el marketing, sino desde el código real.
+Implementation of the same 3-agent pipeline (researcher → writer → reviewer) in two different frameworks, to empirically compare their tradeoffs — not from marketing materials, but from real code.
 
-**Caso de uso:** dado un tema técnico, el sistema investiga, redacta un informe estructurado y lo revisa críticamente para eliminar afirmaciones vagas o sin respaldo.
-
----
-
-## ¿Por qué esta comparativa?
-
-CrewAI y LangGraph son los dos frameworks dominantes para orquestación multi-agente en 2026. La mayoría de comparativas son teóricas. Esta implementa el mismo problema en ambos y documenta las diferencias reales de arquitectura, DX y soporte de protocolos.
+**Use case:** given a technical topic, the system researches it in depth, drafts a structured technical report, and critically reviews it to eliminate vague or unsupported claims.
 
 ---
 
-## Implementaciones
+## Why this comparison?
 
-### CrewAI — paradigma de equipo
+CrewAI and LangGraph are the two dominant frameworks for multi-agent orchestration in 2026. Most comparisons are theoretical. This one implements the same problem in both and documents the real differences in architecture, developer experience, and protocol support.
+
+---
+
+## Implementations
+
+### CrewAI — team paradigm
 ```
 crewai create crew → crew.jsonc + agents/*.jsonc
-[Investigador] → context → [Redactor] → context → [Revisor]
-   (ScrapeWebsiteTool)                              → report.md
+[Researcher] → context → [Writer] → context → [Reviewer]
+  (ScrapeWebsiteTool)                           → report.md
 ```
 
-Defines **quién es** cada agente (rol, objetivo, backstory) y **qué task** ejecuta. El framework maneja el paso de contexto entre agentes.
+You define **who** each agent is (role, goal, backstory) and **what task** it executes. The framework handles context passing between agents.
 
-### LangGraph — paradigma de grafo de estados
+### LangGraph — state graph paradigm
 ```
 State: {topic, research, draft, final_report, human_approved}
-START → [investigar] → [redactar] → [solicitar_aprobacion]
-                                           ↓ condicional
-                                    sí → [revisar] → END
-                                    no → [investigar] ← ciclo
+START → [research] → [draft] → [request_approval]
+                                      ↓ conditional
+                               yes → [review] → END
+                               no  → [research] ← cycle
 ```
 
-Defines **cómo fluye el estado** (nodos, edges, condiciones). Control total y explícito, incluyendo ciclos y human-in-the-loop nativo.
+You define **how state flows** (nodes, edges, conditions). Total and explicit control, including cycles and native human-in-the-loop.
 
 ---
 
-## Comparativa empírica
+## Empirical Comparison
 
-| Criterio | CrewAI | LangGraph |
+| Criterion | CrewAI | LangGraph |
 |---|---|---|
-| **Setup inicial** | CLI interactiva, scaffolding automático | Archivo Python desde cero |
-| **Paradigma** | Role-based (quién hace qué) | State-based (cómo fluye la información) |
-| **Human-in-the-loop** | Manual por task | Nativo — el programa pausa y espera input real |
-| **Ciclos/retry** | No nativo | Nativo con `add_conditional_edges` |
-| **Interfaz de desarrollo** | ✅ TUI con progreso y tokens en tiempo real | ❌ Solo terminal — necesitas LangSmith |
-| **Modificar comportamiento** | Editar JSONC | Editar Python — más cómodo para desarrolladores |
-| **Trazabilidad** | Requiere CrewAI AMP (pago) | Checkpointer nativo gratuito + LangSmith |
-| **Soporte MCP nativo** | ✅ `crewai-tools[mcp]` | ⚠️ Vía integración comunidad |
-| **Costo por ejecución (Haiku 4.5)** | ~$0.13-0.16 | ~$0.03 (verificado con LangSmith) |
+| **Initial setup** | Interactive CLI, automatic scaffolding | Python file from scratch |
+| **Paradigm** | Role-based (who does what) | State-based (how information flows) |
+| **Human-in-the-loop** | Manual per task | Native — program actually pauses and waits for real input |
+| **Cycles/retry** | Not native | Native with `add_conditional_edges` |
+| **Dev interface** | ✅ TUI with live progress and token counters | ❌ Terminal only — LangSmith needed for observability |
+| **Modifying behavior** | Edit JSONC | Edit Python — more comfortable for developers |
+| **Traceability** | Requires CrewAI AMP (paid) | Native checkpointer (free) + LangSmith |
+| **Native MCP support** | ✅ `crewai-tools[mcp]` | ⚠️ Via community integration |
+| **Cost per run (Haiku 4.5)** | ~$0.13-0.16 | ~$0.03 (verified with LangSmith) |
 
 ---
 
-## Instalación y uso
+## Installation & Usage
 
 ### CrewAI
 ```bash
-cd proyecto_crewai
+cd crewai/
 pip install crewai
 uv add "crewai[anthropic]"
 echo "ANTHROPIC_API_KEY=sk-ant-..." > .env
@@ -66,86 +66,87 @@ crewai run
 
 ### LangGraph
 ```bash
-cd proyecto_langgraph
+cd langgraph/
 pip install langgraph langchain-anthropic python-dotenv
 echo "ANTHROPIC_API_KEY=sk-ant-..." > .env
-# Opcional: agregar variables de LangSmith para observabilidad
+# Optional: add LangSmith variables for observability
 python agent.py
 # Topic: "LangGraph framework for stateful agent orchestration"
 ```
 
-### Observabilidad con LangSmith (LangGraph)
-```python
-import os
-os.environ["LANGSMITH_API_KEY"] = "ls__..."
-os.environ["LANGSMITH_TRACING"] = "true"
-os.environ["LANGSMITH_PROJECT"] = "nombre-proyecto"
+### Observability with LangSmith (LangGraph)
+
+Add these variables to your `.env` file:
 ```
-Agrega estas 3 líneas al inicio de `agent.py` — LangGraph las detecta automáticamente.
+LANGSMITH_API_KEY=ls__...
+LANGSMITH_TRACING=true
+LANGSMITH_PROJECT=your-project-name
+```
+LangGraph detects them automatically — no code changes needed.
 
 ---
 
-## Estructura del repo
+## Repository Structure
 
 ```
-proyecto_crewai/
-├── agents/                    ← definición de agentes en JSONC
-├── crew.jsonc                 ← configuración del crew y tasks
-├── cliente_mcp.py             ← cliente que consume servidor MCP externo
+crewai/
+├── agents/                    ← agent definitions in JSONC
+├── crew.jsonc                 ← crew and task configuration
+├── cliente_mcp.py             ← MCP client consuming external MCP server
 └── pyproject.toml
 
-proyecto_langgraph/
-├── agent.py                   ← grafo completo con State, Nodes y Edges
-└── report_langgraph.md        ← output de ejemplo
+langgraph/
+├── agent.py                   ← full graph with State, Nodes and Edges
+└── report_langgraph.md        ← sample output
 ```
 
 ---
 
-## Hallazgos empíricos
+## Empirical Findings
 
-**CrewAI tiene mejor DX out-of-the-box**
-El TUI nativo (progreso visual, tokens en tiempo real, activity log) hace que debuggear sea intuitivo sin configuración extra.
+**CrewAI has better out-of-the-box DX**
+The native TUI (visual progress, live token counters, activity log per tool call) makes debugging intuitive without extra configuration.
 
-**LangGraph es más cómodo para modificar**
-Paradójicamente, editar Python puro es más directo que navegar la CLI y el JSONC de CrewAI una vez que entiendes el patrón de grafos.
+**LangGraph is more comfortable to modify**
+Paradoxically, editing plain Python is more straightforward than navigating CrewAI's CLI and JSONC once you understand the graph pattern.
 
-**El human-in-the-loop de LangGraph es cualitativamente diferente**
-En CrewAI es un campo opcional en una task. En LangGraph, el programa pausa realmente — el checkpointer guarda el estado y puedes retomarlo horas después.
+**LangGraph's human-in-the-loop is qualitatively different**
+In CrewAI it's an optional field on a task. In LangGraph, the program actually pauses — the checkpointer saves state and you can resume hours later.
 
-**El Revisor de LangGraph produjo output más riguroso**
-Identificó contradicciones internas en el draft ("agnóstico pero acoplado con LangChain") que el Revisor de CrewAI no detectó. Posiblemente porque el State es más limpio sin ruido de logs.
+**LangGraph's Reviewer produced more rigorous output**
+It identified internal contradictions in the draft ("agnostic but coupled to LangChain") that CrewAI's Reviewer missed. Likely because the State is cleaner without execution log noise.
 
-**Problema de entorno Windows:**
-- CrewAI: conflicto de venvs (externo vs `.venv` interno de uv), `crewai[anthropic]` como extra separado obligatorio
-- LangGraph: ningún problema — pip install estándar, funciona limpio en Python 3.13
-
----
-
-## Criterio de selección
-
-**Usa CrewAI cuando:**
-- Necesitas prototipado rápido
-- El equipo incluye perfiles no técnicos
-- Interoperabilidad MCP/A2A es prioridad desde el inicio
-- El flujo es predominantemente secuencial
-
-**Usa LangGraph cuando:**
-- Necesitas ciclos, branching condicional o flujos no-lineales
-- Human-in-the-loop es un requisito real de arquitectura
-- Trazabilidad completa es requisito regulatorio (fintech, healthtech)
-- El equipo es técnico y prefiere control total
+**Windows environment issues:**
+- CrewAI: venv conflict (external vs uv's internal `.venv`), `crewai[anthropic]` required as separate extra
+- LangGraph: no issues — standard pip install, works cleanly on Python 3.13
 
 ---
 
-## Conexión con el portafolio
+## When to Choose Each
 
-- **Proyecto #3** — el `cliente_mcp.py` de CrewAI consume un [servidor MCP propio](https://github.com/KaisoDiego/mcp-polinizacion-cruzada) que expone herramientas de polinización cruzada
+**Use CrewAI when:**
+- You need rapid prototyping
+- The team includes non-technical profiles
+- MCP/A2A interoperability is a priority from day one
+- The workflow is predominantly sequential
+
+**Use LangGraph when:**
+- You need cycles, conditional branching, or non-linear flows
+- Human-in-the-loop is a real architectural requirement
+- Full traceability is a regulatory requirement (fintech, healthtech)
+- The team is technical and prefers total control
+
+---
+
+## Related Projects
+
+- **Project #3** — the `cliente_mcp.py` in CrewAI connects to a [custom MCP server](https://github.com/KaisoDiego/mcp-polinizacion-cruzada) exposing cross-pollination tools for software architecture
 
 ---
 
 ## Stack
 
-- `crewai`, `crewai-tools` — orquestación multi-agente
-- `langgraph`, `langchain-anthropic` — grafo de estados
-- `anthropic` — SDK para llamadas al LLM (Claude Haiku 4.5)
-- `langsmith` — observabilidad y trazabilidad (capa gratuita)
+- `crewai`, `crewai-tools` — multi-agent orchestration
+- `langgraph`, `langchain-anthropic` — state graph
+- `anthropic` — LLM SDK (Claude Haiku 4.5)
+- `langsmith` — observability and tracing (free tier)
